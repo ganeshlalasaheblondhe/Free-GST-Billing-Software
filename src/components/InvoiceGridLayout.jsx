@@ -240,16 +240,17 @@ function SellerBlock({ ctx, tally }) {
           ? { maxHeight: `${profile.logoHeight || 48}px`, maxWidth: 120, objectFit: 'contain', float: 'left', marginRight: 8 }
           : { maxHeight: `${profile.logoHeight || 48}px`, maxWidth: 160, objectFit: 'contain', marginBottom: 4 }} />
       )}
-      {t.businessName && <div style={{ fontWeight: 700, fontSize: '1.05em' }}>{profile?.businessName || 'Your Business'}</div>}
+      {t.businessName && <div style={{ fontWeight: 800, fontSize: '1.48rem', lineHeight: 1.05, marginBottom: 5, textAlign: 'center' }}>{profile?.businessName || 'Your Business'}</div>}
       {t.businessAddress && profile?.address && <div style={{ whiteSpace: 'pre-line' }}>{profile.address}</div>}
-      {t.businessAddress && (profile?.city || profile?.pin) && <div>{[profile.city, profile.pin].filter(Boolean).join(' - ')}</div>}
-      {t.gstin && profile?.gstin && <div>{sellerCC.taxIdLabel || 'GSTIN'}{tally ? '/UIN' : ''}: <strong>{profile.gstin}</strong></div>}
-      {profile?.drugLicence && <div>DL No : <strong>{profile.drugLicence}</strong></div>}
-      {t.state && profile?.state && <div>State Name : {stateWithCode(profile.state)}</div>}
-      {(t.businessPhone && profile?.phone) || (profile?.pan && ctx.isIndia) ? (
-        <div>{[t.businessPhone && profile?.phone ? `Mobile: ${profile.phone}` : '', profile?.pan && ctx.isIndia ? `PAN: ${profile.pan}` : ''].filter(Boolean).join(' | ')}</div>
-      ) : null}
-      {t.businessEmail && profile?.email && <div>E-Mail : {profile.email}</div>}
+      {t.businessAddress && (profile?.city || profile?.pin) && <div>{[profile.city, profile.pin].filter(Boolean).join(' ')}</div>}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 14, rowGap: 2, marginTop: 4 }}>
+        {t.businessPhone && profile?.phone && <div>Phone: {profile.phone}</div>}
+        {t.businessEmail && profile?.email && <div>Email: {profile.email}</div>}
+        {t.gstin && profile?.gstin && <div>GSTIN: {profile.gstin}</div>}
+        {t.state && profile?.state && <div>State: {stateWithCode(profile.state)}</div>}
+        {profile?.lutArn && <div>LUT NUMBER: {profile.lutArn}</div>}
+        {profile?.lutDate && <div>LUT DATE: {ctx.shortDate(profile.lutDate)}</div>}
+      </div>
     </div>
   );
 }
@@ -315,11 +316,10 @@ function TallyLayout({ ctx }) {
   const showQtyTotal = units.length === 1 && t.itemQty;
   // Sl No + Description + Amount, plus the optional columns.
   // v1.10.83 - the "per" (unit) column goes with the unit option.
-  const perCol = t.rate && t.itemUnit;
   // v1.10.86 - (#189, #192) MRP column (Customize), off unless chosen.
   // v1.10.88 (#229) - Batch and Exp. (two columns) when a line has a batch.
   // v1.10.90 (#276) - Free beside Quantity when a line has free units.
-  const colCount = 3 + (t.hsn ? 1 : 0) + (t.batch ? 2 : 0) + (t.itemQty ? 1 : 0) + (t.free ? 1 : 0) + (t.mrp ? 1 : 0) + (t.rate ? 1 : 0) + (perCol ? 1 : 0) + (ctx.hasAnyDiscount ? 1 : 0);
+  const colCount = 3 + (t.hsn ? 1 : 0) + (t.batch ? 2 : 0) + (t.itemQty ? 1 : 0) + (t.free ? 1 : 0) + (t.mrp ? 1 : 0) + (t.rate ? 1 : 0) + (ctx.hasAnyDiscount ? 1 : 0);
   const rowH = rowHeight(ctx);
   const spacer = Math.max(0, 10 * rowH - shown.length * rowH - rows.length * 20);
 
@@ -362,7 +362,7 @@ function TallyLayout({ ctx }) {
         <div {...blockProps} style={{ ...cell, borderTop: 'none' }}><span style={label}>Work Details: </span>{orderMap.workDetails}</div>
       )}
 
-      <table className="inv-table grid-items" style={{ width: '100%', borderCollapse: 'collapse', margin: '-1px 0 0' }}>
+      <table className="inv-table grid-items" style={{ width: '100%', borderCollapse: 'collapse', margin: '-1px 0 0', tableLayout: 'fixed', borderBottom: B }}>
         <thead>
           <tr>
             <th style={{ ...th, width: 28 }}>Sl No.</th>
@@ -373,7 +373,7 @@ function TallyLayout({ ctx }) {
             {t.free && <th style={th}>Free</th>}
             {t.mrp && <th style={th}>MRP</th>}
             {t.rate && <th style={th}>Rate</th>}
-            {perCol && <th style={th}>per</th>}
+            {t.rate && <th style={th}>per</th>}
             {ctx.hasAnyDiscount && <th style={th}>Disc.</th>}
             <th style={th}>Amount</th>
             {t.inclGst && <th style={th}>Total incl. GST</th>}
@@ -398,10 +398,11 @@ function TallyLayout({ ctx }) {
                 {t.free && <td style={{ ...vc, ...right }}>{freeCell(item)}</td>}
                 {t.mrp && <td style={{ ...vc, ...right }}>{Number(item.mrp) > 0 ? num(Number(item.mrp)) : ''}</td>}
                 {t.rate && <td style={{ ...vc, ...right }}>{num(l.shownRate)}</td>}
-                {perCol && <td style={{ ...vc, ...center }}>{item.unit || ''}</td>}
+                {t.rate && <td style={{ ...vc, ...right }}>{item.unit}</td>}
                 {ctx.hasAnyDiscount && <td style={{ ...vc, ...right }}>{l.discount > 0 ? num(l.shownDiscount) : ''}</td>}
-                <td style={{ ...vc, ...right }}><strong>{num(l.taxable)}</strong></td>
-                {t.inclGst && <td style={{ ...vc, ...right }}>{num(ctx.lineInclGst(item, i))}</td>}
+                <td style={{ ...vc, ...right, borderBottom: B }}><strong>{num(l.taxable)}</strong></td>
+                {t.inclGst && <td style={{ ...vc, ...right }}>{num(ctx.lineInclGst(item, i))}</td>
+                }
               </tr>
             );
           })}
@@ -434,7 +435,6 @@ function TallyLayout({ ctx }) {
             {t.free && <td style={{ ...cell, ...right }}>{showQtyTotal && totalFree ? totalFree : ''}</td>}
             {t.mrp && <td style={cell} />}
             {t.rate && <td style={cell} />}
-            {perCol && <td style={cell} />}
             {ctx.hasAnyDiscount && <td style={cell} />}
             <td style={{ ...cell, ...right, fontSize: '1.08em' }}>{fmt(totals.total)}</td>
             {t.inclGst && <td style={cell} />}
@@ -489,6 +489,155 @@ function TallyLayout({ ctx }) {
 }
 
 // ---------------------------------------------------------------------------
+// REFERENCE-STYLE ESTIMATE LAYOUT
+// ---------------------------------------------------------------------------
+function EstimateLayoutReference({ ctx }) {
+  const { details, client, totals, fmt, lineCalc, t, profile, account } = ctx;
+  const order = filledOrderDetails(details, { iec: ctx.exportIec });
+  const orderMap = Object.fromEntries(order.map((f) => [f.key, f.value]));
+  const totalQty = roundQty(ctx.items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0));
+  const units = [...new Set(ctx.items.map((item) => item.unit || '').filter(Boolean))];
+  const qtyText = units.length === 1 ? `${totalQty} ${units[0]}` : `${totalQty}`;
+  const stateCode = (state) => {
+    const name = String(state || '').trim();
+    if (!name) return '';
+    const code = getStateCode(name);
+    if (!code) return name;
+    return /^\d{1,2}\s*-/.test(name) ? name : `${code}-${name}`;
+  };
+
+  const Header = () => (
+    <>
+      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <tbody><tr {...blockProps}>
+          <td style={{ ...cell, borderLeft: 'none',borderRight: 'none', borderTop: 'none', width: '30%', verticalAlign: 'middle' }}>
+            {t.logo && profile?.logo ? <img src={profile.logo} alt="Logo" style={{ maxHeight: `${profile.logoHeight || 72}px`, maxWidth: 220, width: '100%', objectFit: 'contain', objectPosition: 'left center' }} /> : <div style={{ fontSize: '2rem', fontWeight: 800, color: '#1e293b' }}>{(profile?.businessName || 'AK Enterprises').split(' ').map((word) => word[0]).join('').slice(0, 3).toUpperCase()}</div>}
+          </td>
+          <td style={{ ...cell, borderLeft: 'none',borderRight: 'none', borderTop: 'none', width: '70%', verticalAlign: 'top' }}>
+            {t.businessName && <div style={{ fontWeight: 800, fontSize: '1.48rem', lineHeight: 1.05, marginBottom: 5, textAlign: 'center' }}>{profile?.businessName || 'Your Business'}</div>}
+            {t.businessAddress && profile?.address && <div style={{ whiteSpace: 'pre-line' }}>{profile.address}</div>}
+            {t.businessAddress && (profile?.city || profile?.pin) && <div>{[profile.city, profile.pin].filter(Boolean).join(' ')}</div>}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 14, rowGap: 2, marginTop: 4 }}>
+              {t.businessPhone && profile?.phone && <div>Phone: {profile.phone}</div>}
+              {t.businessEmail && profile?.email && <div>Email: {profile.email}</div>}
+              {t.gstin && profile?.gstin && <div>GSTIN: {profile.gstin}</div>}
+              {t.state && profile?.state && <div>State: {stateCode(profile.state)}</div>}
+              {profile?.lutArn && <div>LUT NUMBER: {profile.lutArn}</div>}
+              {profile?.lutDate && <div>LUT DATE: {ctx.shortDate(profile.lutDate)}</div>}
+            </div>
+          </td>
+        </tr></tbody>
+      </table>
+    </>
+  );
+
+  return (
+    <div className="grid-inv grid-inv-estimate" style={{ color: '#111827', fontSize: '0.72rem', lineHeight: 1.28 }}>
+      <div style={{ textAlign: 'center', fontWeight: 700, fontSize: '1.22rem', padding: '6px 8mm 4px' }}>Estimate</div>
+      <div {...blockProps} style={{ border: B, margin: '0 8mm 7mm' }}>
+        <Header />
+        <div style={{ display: 'grid', gridTemplateColumns: '38% 62%', borderBottom: B }}>
+          <div style={{ ...th, borderLeft: 'none', borderTop: 'none', borderBottom: 'none', textAlign: 'left' }}>Estimate For:</div>
+          <div style={{ ...th, borderRight: 'none', borderTop: 'none', borderBottom: 'none', textAlign: 'left' }}>Estimate Details:</div>
+        </div>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}><tbody>
+          <tr {...blockProps}>
+            <td style={{ ...cell, borderLeft: 'none', borderTop: 'none', width: '58%', verticalAlign: 'top', minHeight: 82 }}>
+              <div style={{ fontWeight: 800, fontSize: '0.82rem' }}>{client?.name || 'Client Name'}</div>
+              {t.clientAddress && client?.address && <div style={{ whiteSpace: 'pre-line' }}>{client.address}</div>}
+              {t.clientAddress && (client?.city || client?.pin) && <div>{[client.city, client.pin].filter(Boolean).join(' ')}</div>}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 10, marginTop: 4 }}>
+                {t.clientPhone && client?.phone && <div>Contact No: {client.phone}</div>}
+                {t.gstin && client?.gstin && <div>{ctx.clientAbroad ? ctx.clientTaxIdLabel : 'GSTIN'} Number: {client.gstin}</div>}
+                {t.state && client?.state && <div style={{ gridColumn: '1 / -1' }}>State: {stateCode(client.state)}</div>}
+              </div>
+            </td>
+            <td style={{ ...cell, borderRight: 'none', borderTop: 'none', width: '42%', padding: 0 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}><tbody>
+                {t.invoiceNumber && <tr><td style={{ ...cell, borderLeft: 'none', borderTop: 'none', width: '46%', height: 22, padding: '2px 6px' }}>Invoice No:</td><td style={{ ...cell, borderRight: 'none', borderTop: 'none', height: 22, padding: '2px 6px', textAlign: 'left' }}><strong>{details?.invoiceNumber}</strong></td></tr>}
+                {t.invoiceDate && <tr><td style={{ ...cell, borderLeft: 'none', borderTop: 'none', height: 22, padding: '2px 6px' }}>Date:</td><td style={{ ...cell, borderRight: 'none', borderTop: 'none', height: 22, padding: '2px 6px', textAlign: 'left' }}><strong>{ctx.shortDate(details?.invoiceDate)}</strong></td></tr>}
+                <tr><td style={{ ...cell, borderLeft: 'none', borderTop: 'none', height: 22, padding: '2px 6px' }}>Reverse Charge:</td><td style={{ ...cell, borderRight: 'none', borderTop: 'none', height: 22, padding: '2px 6px', textAlign: 'left' }}><strong>{ctx.reverseChargeText || 'No'}</strong></td></tr>
+                {t.placeOfSupply && <tr><td style={{ ...cell, borderLeft: 'none', borderBottom: 'none', height: 22, padding: '2px 6px' }}>Place of Supply:</td><td style={{ ...cell, borderRight: 'none', borderBottom: 'none', height: 22, padding: '2px 6px', textAlign: 'left' }}><strong>{ctx.placeOfSupply || '-'}</strong></td></tr>}
+              </tbody></table>
+            </td>
+          </tr>
+        </tbody></table>
+        <table className="inv-table grid-items" style={{ width: '100%', borderCollapse: 'collapse', margin: '-1px 0 0', tableLayout: 'fixed', borderBottom: B }}>
+          <thead><tr>
+            <th style={{ ...th, width: '4%' }}>#</th><th style={th}>Item name</th>
+            {t.hsn && <th style={{ ...th, width: '11%' }}>{ctx.isServices ? 'SAC' : 'HSN/SAC'}</th>}
+            {t.itemQty && <th style={{ ...th, width: '8%' }}>Quantity</th>}
+            {t.itemUnit && <th style={{ ...th, width: '7%' }}>Unit</th>}
+            {t.rate && <th style={{ ...th, width: '10%' }}>Price / Unit</th>}
+            {ctx.showGST && <th style={{ ...th, width: '10%' }}>GST (₹)<br /><span style={{ fontWeight: 500 }}>(%)</span></th>}
+            <th style={{ ...th, width: '12%' }}>Amount</th>
+          </tr></thead>
+          <tbody>
+            {ctx.items.map((item, index) => {
+              const l = lineCalc(item);
+              return <tr key={item.id || index} {...blockProps}>
+                <td style={{ ...vc, ...center , borderBottom: B}}>{index + 1}</td>
+                <td style={{ ...vc, borderBottom: B }}><strong style={itemTextStyle(ctx.options, 'Name')}>{item.name || '-'}</strong>{item.description && <div style={{ ...small, whiteSpace: 'pre-wrap', ...itemTextStyle(ctx.options, 'Desc', { baseEm: 0.92 }) }}>{item.description}</div>}<SerialLine item={item} /><FieldsLine item={item} /></td>
+                {t.hsn && <td style={{ ...vc, ...center, borderBottom: B }}>{item.hsn || '-'}</td>}
+                {t.itemQty && <td style={{ ...vc, ...right, borderBottom: B }}>{roundQty(item.quantity)}</td>}
+                {t.itemUnit && <td style={{ ...vc, ...center, borderBottom: B }}>{item.unit === 'NA' ? '-' : (item.unit || 'Nos')}</td>}
+                {t.rate && <td style={{ ...vc, ...right, borderBottom: B }}>{fmt(l.shownRate)}</td>}
+                {ctx.showGST && <td style={{ ...vc, ...right, borderBottom: B }}>{fmt(l.tax)}<div style={{ fontSize: '0.88em' }}>({l.rate}%)</div></td>}
+                <td style={{ ...vc, ...right, fontWeight: 700, borderBottom: B }}>{fmt(l.taxable)}</td>
+              </tr>;
+            })}
+            <tr {...blockProps}><td style={vc} /><td style={{ ...vc, textAlign: 'right', fontWeight: 800 }}>Total</td>{t.hsn && <td style={vc} />}{t.itemQty && <td style={{ ...vc, ...right, fontWeight: 700 }}>{t.itemUnit ? qtyText : totalQty}</td>}{t.itemUnit && <td style={vc} />}{t.rate && <td style={vc} />}{ctx.showGST && <td style={{ ...vc, ...right, fontWeight: 700 }}>{fmt(ctx.totalTax)}</td>}<td style={{ ...vc, ...right, fontWeight: 800 }}>{fmt(totals.total)}</td></tr>
+          </tbody>
+        </table>
+
+        <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: -1 }}><tbody><tr {...blockProps}>
+          <td style={{ ...cell, borderLeft: 'none', borderBottom: 'none', width: '62%', verticalAlign: 'top', padding: 0 }}>
+            <div style={{ padding: '4px 6px', borderBottom: B }}><strong>Estimate Amount in Words:</strong> {ctx.words(totals.total)}</div>
+            {ctx.notesHtml && <div style={{ padding: '4px 6px', borderBottom: B }}><strong>Description:</strong><div className={`inv-rich ${ctx.termsClassMod}`} dangerouslySetInnerHTML={{ __html: ctx.notesHtml }} /></div>}
+            {orderMap.transportExtra && <div style={{ padding: '4px 6px', borderBottom: B }}><strong>Transport Extra:</strong> {orderMap.transportExtra}</div>}
+            <div style={{ padding: '4px 6px' }}><strong>Bank Details:</strong><BankLines ctx={ctx} tally /></div>
+          </td>
+          <td style={{ ...cell, borderRight: 'none', borderBottom: 'none', width: '38%', padding: 0 }}>
+            <div style={{ padding: '4px 6px', borderBottom: B }}><strong>Sub Total</strong></div>
+            {Math.abs(Number(totals.roundOff) || 0) > 0.001 && <div style={{ padding: '4px 6px', borderBottom: B }}><strong>Round off</strong>: {Number(totals.roundOff) > 0 ? '+' : '-'} {fmt(Math.abs(totals.roundOff))}</div>}
+            <div style={{ padding: '4px 6px', borderBottom: B, fontWeight: 800 }}><strong>Total</strong></div>
+          </td>
+        </tr></tbody></table>
+      </div>
+
+      <div {...blockProps} style={{ border: B, borderTop: 'none', margin: '8mm 8mm 7mm', pageBreakBefore: 'always', breakBefore: 'page' }}>
+        <div style={{ textAlign: 'center', fontWeight: 700, fontSize: '1.22rem', padding: '6px 8mm 4px', borderBottom: B }}>Estimate</div>
+        <Header />
+        <div style={{ display: 'grid', gridTemplateColumns: '38% 62%', borderBottom: B }}>
+          <div style={{ ...th, borderLeft: 'none', borderTop: 'none', borderBottom: 'none', textAlign: 'left' }}>Tax Summary:</div>
+          <div style={{ ...th, borderRight: 'none', borderTop: 'none', borderBottom: 'none', ...right }}><strong>Sub Total:</strong> {fmt(totals.subtotal || totals.taxableAmount || 0)}</div>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '62% 38%', borderBottom: B }}>
+          <div style={{ borderRight: B, minWidth: 0 }}>
+            {ctx.showHsnSummary && <HsnSummaryTable ctx={ctx} />}
+          </div>
+          <table style={{ width: '100%', borderCollapse: 'collapse', alignSelf: 'start' }}><tbody>
+            <tr><td style={{ ...cell, borderLeft: 'none', borderTop: 'none' }}>Sub Total</td><td style={{ ...cell, borderRight: 'none', borderTop: 'none', ...right }}>{fmt(printedSubtotal(totals))}</td></tr>
+            {Math.abs(Number(totals.roundOff) || 0) > 0.001 && <tr><td style={{ ...cell, borderLeft: 'none' }}>Round off</td><td style={{ ...cell, borderRight: 'none', ...right }}>{Number(totals.roundOff) > 0 ? '+' : '-'} {fmt(Math.abs(totals.roundOff))}</td></tr>}
+            <tr style={{ fontWeight: 800 }}><td style={{ ...cell, borderLeft: 'none', borderBottom: 'none' }}>Total</td><td style={{ ...cell, borderRight: 'none', borderBottom: 'none', ...right }}>{fmt(totals.total)}</td></tr>
+          </tbody></table>
+        </div>
+        {ctx.showTaxInWords && ctx.totalTax > 0 && <div {...blockProps} style={{ ...cell, borderTop: 'none', borderLeft: 'none', borderRight: 'none' }}><strong>Tax Amount in Words:</strong> {ctx.words(ctx.totalTax)}</div>}
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}><tbody><tr {...blockProps}>
+          <td style={{ ...cell, borderLeft: 'none', borderTop: 'none', borderBottom: 'none', width: '62%', verticalAlign: 'top' }}>
+            <div style={{ marginBottom: 5 }}><strong>Estimate Amount in Words:</strong></div><div>{ctx.words(totals.total)}</div>
+            {orderMap.transportExtra && <div style={{ marginTop: 6 }}><strong>Transport:</strong> {orderMap.transportExtra}</div>}
+            {orderMap.deliveryTerms && <div style={{ marginTop: 6 }}><strong>Delivery Terms:</strong> {orderMap.deliveryTerms}</div>}
+            {ctx.notesHtml && <div style={{ marginTop: 8 }}><div style={{ fontWeight: 700 }}>Description:</div><div className={`inv-rich ${ctx.termsClassMod}`} dangerouslySetInnerHTML={{ __html: ctx.notesHtml }} /></div>}
+          </td>
+          <td style={{ ...cell, borderRight: 'none', borderTop: 'none', width: '38%', verticalAlign: 'bottom', textAlign: 'right', minHeight: 110 }}><Signature ctx={ctx} /></td>
+        </tr></tbody></table>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // BOXED GRID
 // ---------------------------------------------------------------------------
 const BOXED_MIN_ROWS = 8;
@@ -503,15 +652,16 @@ function BoxedLayout({ ctx }) {
     t.invoiceNumber && [`${ctx.docLabel} No`, details?.invoiceNumber],
     t.dueDate && details?.dueDate && ['Due Date', ctx.shortDate(details.dueDate)],
     ctx.showReverseChargeLine && ['Reverse Charge', ctx.reverseChargeText],
+    t.placeOfSupply && ctx.placeOfSupply && ['Place of Supply', stateWithCode(ctx.placeOfSupply)],
     details?.originalInvoiceRef && ['Against Invoice', details.originalInvoiceRef],
     ...order.filter((f) => f.key !== 'workDetails').map((f) => [f.label, f.value]),
   ].filter(Boolean);
   const { shown, charges } = splitCharges(ctx); // v1.10.90 (#314)
   const rows = taxRows(ctx, charges);
   const filler = Math.max(0, BOXED_MIN_ROWS - shown.length);
-  // v1.10.83 - the UNIT column goes with the unit option.
-  const unitCol = t.itemQty && t.itemUnit;
-  const colCount = 3 + (t.hsn ? 1 : 0) + (t.batch ? 2 : 0) + (t.itemQty ? 1 : 0) + (t.free ? 1 : 0) + (unitCol ? 1 : 0) + (t.mrp ? 1 : 0) + (t.rate ? 1 : 0) + (ctx.hasAnyDiscount ? 1 : 0) + (t.inclGst ? 1 : 0);
+  // v1.10.83 - the "per" (unit) column goes with the unit option.
+  const perCol = t.rate && t.itemUnit;
+  const colCount = 3 + (t.hsn ? 1 : 0) + (t.batch ? 2 : 0) + (t.itemQty ? 1 : 0) + (t.free ? 1 : 0) + (perCol ? 1 : 0) + (t.mrp ? 1 : 0) + (t.rate ? 1 : 0) + (ctx.hasAnyDiscount ? 1 : 0) + (t.inclGst ? 1 : 0);
   const shipTo = ctx.shipTo;
 
   return (
@@ -521,7 +671,7 @@ function BoxedLayout({ ctx }) {
           {t.logo && profile?.logo && (
             <img src={profile.logo} alt="Logo" style={{ maxHeight: `${profile.logoHeight || 48}px`, maxWidth: 160, objectFit: 'contain', display: 'block', margin: '0 auto 4px' }} />
           )}
-          {t.businessName && <div style={{ fontSize: '1.7rem', fontWeight: 700, color: accent, letterSpacing: '0.02em' }}>{profile?.businessName || 'Your Business'}</div>}
+          {t.businessName && <div style={{ fontWeight: 800, fontSize: '1.48rem', lineHeight: 1.05, marginBottom: 5, textAlign: 'center' }}>{profile?.businessName || 'Your Business'}</div>}
           <div style={{ fontWeight: 700, color: '#4b5563', letterSpacing: '0.06em' }}>{invoiceTitle}</div>
         </div>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -560,11 +710,12 @@ function BoxedLayout({ ctx }) {
               <th style={th}>Description</th>
               {t.hsn && <th style={th}>{ctx.isServices ? 'SAC' : 'HSN/SAC'}</th>}
               {t.batch && <><th style={th}>Batch</th><th style={th}>Exp.</th></>}
-              {unitCol && <th style={th}>UNIT</th>}
+              {perCol && <th style={th}>PER</th>}
               {t.itemQty && <th style={th}>QTY</th>}
               {t.free && <th style={th}>FREE</th>}
               {t.mrp && <th style={th}>MRP</th>}
               {t.rate && <th style={th}>Rate</th>}
+              {t.rate && <th style={th}>per</th>}
               {ctx.hasAnyDiscount && <th style={th}>Disc.</th>}
               <th style={{ ...th, ...(t.inclGst ? {} : { borderRight: 'none' }) }}>Amount</th>
               {t.inclGst && <th style={{ ...th, borderRight: 'none' }}>Total incl. GST</th>}
@@ -585,14 +736,15 @@ function BoxedLayout({ ctx }) {
                   </td>
                   {t.hsn && <td style={{ ...cell, ...center }}>{item.hsn || ''}</td>}
                   {t.batch && <><td style={{ ...cell, ...center }}>{item.batch || ''}</td><td style={{ ...cell, ...center }}>{expiryText(item.expiry)}</td></>}
-                  {unitCol && <td style={{ ...cell, ...center }}>{item.unit || ''}</td>}
-                  {t.itemQty && <td style={{ ...cell, ...center }}>{item.unit === 'NA' ? '-' : item.quantity}</td>}
-                  {t.free && <td style={{ ...cell, ...center }}>{freeCell(item)}</td>}
+                  {perCol && <td style={{ ...cell, ...center }}>{item.unit || ''}</td>}
+                  {t.itemQty && <td style={{ ...cell, ...right }}>{roundQty(item.quantity)}</td>}
+                  {t.free && <td style={{ ...cell, ...right }}>{freeCell(item)}</td>}
                   {t.mrp && <td style={{ ...cell, ...right }}>{Number(item.mrp) > 0 ? num(Number(item.mrp)) : ''}</td>}
                   {t.rate && <td style={{ ...cell, ...right }}>{num(l.shownRate)}</td>}
+                  {t.rate && <td style={{ ...cell, ...right }}>{item.unit}</td>}
                   {ctx.hasAnyDiscount && <td style={{ ...cell, ...right }}>{l.discount > 0 ? num(l.shownDiscount) : ''}</td>}
-                  <td style={{ ...cell, ...right, ...(t.inclGst ? {} : { borderRight: 'none' }) }}>{num(l.taxable)}</td>
-                  {t.inclGst && <td style={{ ...cell, ...right, borderRight: 'none' }}>{num(ctx.lineInclGst(item, i))}</td>}
+                  <td style={{ ...cell, ...right }}>{num(l.taxable)}</td>
+                  {t.inclGst && <td style={{ ...cell, ...right }}>{num(ctx.lineInclGst(item, i))}</td>}
                 </tr>
               );
             })}
@@ -665,5 +817,6 @@ function BoxedLayout({ ctx }) {
 }
 
 export default function InvoiceGridLayout({ ctx }) {
+  if (ctx.style === 'estimate') return <EstimateLayoutReference ctx={ctx} />;
   return ctx.style === 'tally' ? <TallyLayout ctx={ctx} /> : <BoxedLayout ctx={ctx} />;
 }

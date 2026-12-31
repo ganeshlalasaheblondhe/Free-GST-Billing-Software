@@ -185,6 +185,45 @@ const DESIGN_PRESETS = [
       showHSN: true,
     },
   },
+  {
+    id: 'tally',
+    name: 'Tally style',
+    icon: '✔',
+    description: 'Order boxes, HSN tax summary, declaration.',
+    tag: 'Manufacturers · Wholesale',
+    settings: {
+      pdfTemplate: 'tally',
+      userColorsEnabled: true,
+      pdfPrimaryText: '#0a0a0a', pdfMutedText: '#525252',
+      pdfAccent: '#16a34a', pdfAccentText: '#ffffff',
+      pdfHeaderBg: '#ffffff', pdfDividerColor: '#0a0a0a',
+      pdfFontScale: 0.9,
+      fontFamily: 'mono', fontWeight: 'ultra', fontSize: 'small',
+      lineSpacing: 'compact', allCaps: true,
+      headerAlign: 'left', headerCaps: true, contrast: 'ultra',
+      showRateLine: false,
+    },
+  },
+  {
+    id: 'estimate',
+    name: 'Estimate',
+    icon: '🧾',
+    description: 'Professional estimate with tax summary and bank details.',
+    tag: 'Freelancers · Consulting',
+    settings: {
+      pdfTemplate: 'modern',
+      userColorsEnabled: true,
+      pdfPrimaryText: '#0f172a', pdfMutedText: '#64748b',
+      pdfAccent: '#2563eb', pdfAccentText: '#ffffff',
+      pdfHeaderBg: '#f8fafc', pdfDividerColor: '#e2e8f0',
+      fontFamily: 'sans', fontWeight: 'bold', fontSize: 'medium',
+      lineSpacing: 'normal', allCaps: false,
+      headerAlign: 'left', headerCaps: true, contrast: 'high',
+      showBankDetails: true,
+      showUPI: true,
+      showAmountWords: true,
+    },
+  },
 ];
 
 // ============================================================================
@@ -1080,30 +1119,6 @@ function SettingGroup({ title, doc, children }) {
   );
 }
 
-// v1.10.36 — ToggleRow gained an optional `tag` prop for the
-// "Recommended for retail" / "Recommended for wholesale" etc. badges.
-// Kept optional so unrelated toggles render exactly as before.
-function ToggleRow({ label, value, onChange, hint, tag }) {
-  return (
-    <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', cursor: 'pointer', fontSize: '0.82rem' }}>
-      <input type="checkbox" checked={!!value} onChange={e => onChange(e.target.checked)}
-        style={{ marginTop: 2, accentColor: 'var(--primary)' }} />
-      <span style={{ flex: 1 }}>
-        <span style={{ fontWeight: 600 }}>{label}</span>
-        {tag && <span style={{
-          display: 'inline-block', marginLeft: 6,
-          fontSize: '0.6rem', fontWeight: 700,
-          textTransform: 'uppercase', letterSpacing: '0.04em',
-          padding: '1px 6px', borderRadius: 999,
-          background: 'var(--primary-light, rgba(30,64,175,0.1))',
-          color: 'var(--primary)',
-        }}>★ {tag}</span>}
-        {hint && <span style={{ display: 'block', fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 2 }}>{hint}</span>}
-      </span>
-    </label>
-  );
-}
-
 function SelectRow({ label, value, onChange, options, hint }) {
   return (
     <div>
@@ -1173,7 +1188,7 @@ const LAYOUTS = [
   ['minimalist', 'Minimalist', 'grey, no colour'],
   ['boxed', 'Boxed grid', 'ruled boxes, like a quotation pad'],
   ['tally', 'Tally style', 'order boxes, HSN tax summary, declaration'],
-  ['compact-gst', 'Compact GST', 'compact layout with GST columns'],
+  ['estimate', 'Estimate', 'professional estimate with tax summary and bank details'],
 ];
 const layoutName = (id) => LAYOUTS.find(([v]) => v === id)?.[1] || id;
 // Values as saved since v1.9.3 ('comfortable' is shown as Roomy).
@@ -1229,7 +1244,7 @@ function InvoiceDesign({ settings, set, replace, activeBiz }) {
       <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0 0 0.75rem' }}>
         How your invoices and receipts look. The preview on the right shows each change.
       </p>
-      {/* Only when it really differs from the layout chosen here: most people
+      {/* Only when it really differs from the layout chosen here: the most people
           never saved one, and Classic on both sides is no conflict. */}
       {newInv.pdfStyle && (newInv.pdfStyle !== (settings.pdfTemplate || 'classic') || newInv.accentColor) && (
         <div style={{ padding: '0.55rem 0.8rem', background: 'var(--warn-bg)', border: '1px solid var(--warn-border)', color: 'var(--warn-text)', borderRadius: 8, fontSize: '0.8rem', marginBottom: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -1372,7 +1387,7 @@ function DesignCard({ preset, active, onPick }) {
         </div>
         <div style={{ marginTop: 'auto', alignSelf: 'flex-end', background: s.pdfAccent || '#1e40af', color: s.pdfAccentText || '#ffffff', fontSize: 8, fontWeight: 700, padding: '2px 8px', borderRadius: 3, letterSpacing: '0.04em' }}>TOTAL ₹1,250</div>
       </div>
-      <div style={{ padding: '0.55rem 0.75rem', display: 'flex', flexDirection: 'column', gap: 3 }}>
+      <div style={{ padding: '0.55rem 0.75rem', display: 'flex', flexDirection: 'column', gap: '3px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
           <span style={{ fontSize: '0.85rem', fontWeight: 700 }}><span style={{ marginRight: 5, opacity: 0.7 }}>{preset.icon}</span>{preset.name}</span>
           {active && <span style={{ fontSize: '0.6rem', color: 'var(--primary)', fontWeight: 700, letterSpacing: '0.04em' }}>IN USE</span>}
@@ -1545,7 +1560,7 @@ function SignatureNote({ settings, set, profile }) {
   const moveToBranding = async () => {
     if (!await confirmAction({
       title: 'Move this signature to Branding?',
-      message: `It becomes this business's signature in Settings → Business → Branding${settings.signatureShow === false ? ' and prints on its new invoices (here it is switched off)' : ''}. A copy stays here for invoices you saved before.`,
+      message: `It becomes this business's signature in Settings → Business → Branding${settings.signatureShow === false ? ' and prints on its new invoices (here it is switched off)' : ''}. A copy stays here for invoices you saved before that, and for any company with no signature in Branding.`,
       confirmLabel: 'Move it',
       tone: 'warning',
     })) return;
@@ -1644,5 +1659,29 @@ function TextRow({ label, value, onChange, hint, placeholder }) {
         value={value || ''} onChange={e => onChange(e.target.value)} placeholder={placeholder} />
       {hint && <p style={{ margin: '3px 0 0', fontSize: '0.72rem', color: 'var(--text-muted)' }}>{hint}</p>}
     </div>
+  );
+}
+
+// v1.10.36 — ToggleRow gained an optional `tag` prop for the
+// "Recommended for retail" / "Recommended for wholesale" etc. badges.
+// Kept optional so unrelated toggles render exactly as before.
+function ToggleRow({ label, value, onChange, hint, tag }) {
+  return (
+    <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', cursor: 'pointer', fontSize: '0.82rem' }}>
+      <input type="checkbox" checked={!!value} onChange={e => onChange(e.target.checked)}
+        style={{ marginTop: 2, accentColor: 'var(--primary)' }} />
+      <span style={{ flex: 1 }}>
+        <span style={{ fontWeight: 600 }}>{label}</span>
+        {tag && <span style={{
+          display: 'inline-block', marginLeft: 6,
+          fontSize: '0.6rem', fontWeight: 700,
+          textTransform: 'uppercase', letterSpacing: '0.04em',
+          padding: '1px 6px', borderRadius: 999,
+          background: 'var(--primary-light, rgba(30,64,175,0.1))',
+          color: 'var(--primary)',
+        }}>★ {tag}</span>}
+        {hint && <span style={{ display: 'block', fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 2 }}>{hint}</span>}
+      </span>
+    </label>
   );
 }

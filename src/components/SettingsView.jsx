@@ -476,10 +476,19 @@ export default function SettingsView({ onSaved, onOpenTrash }) {
     })) return false;
     try {
       setSaving(true);
-      await saveProfile(profile);
-      // v1.10.79 (#95) - saved under a new GSTIN or name: its own numbering follows.
       const oldKey = businessKeyOf(activeBusiness);
       const newKey = businessKeyOf(profile);
+      // A business started through "Add another business" has no old key.
+      // Save it into Your businesses here, instead of saving only profile.json;
+      // otherwise it stays active but is missing from the switcher and cannot
+      // be reopened after switching away.
+      if (!oldKey && newKey) {
+        await saveBusinessProfile(profile);
+        await loadBusinessProfiles();
+        window.dispatchEvent(new Event('fgsb:profiles-changed'));
+      }
+      await saveProfile(profile);
+      // v1.10.79 (#95) - saved under a new GSTIN or name: its own numbering follows.
       if (oldKey && newKey && oldKey !== newKey) await renameNumberSeries(oldKey, newKey).catch(() => {});
       // v1.10.89 (#279) - and its type, features, print style and terms.
       // Kept only while the settings in use are its own (the menu can have

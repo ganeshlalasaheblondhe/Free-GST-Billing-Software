@@ -169,6 +169,7 @@ const PDF_STYLES = [
   { id: 'minimal', label: 'Minimal', desc: 'Simple, borderless layout' },
   { id: 'boxed', label: 'Boxed grid', desc: 'Every section in ruled boxes, item table filled to a fixed height' },
   { id: 'tally', label: 'Tally style', desc: 'The Tally layout: order and dispatch boxes, HSN tax summary, declaration' },
+  { id: 'estimate', label: 'Estimate', desc: 'Professional estimate layout with bill-to details, tax summary and bank block' },
   { id: 'compact-gst', label: 'Compact GST', desc: 'Compact layout with GST columns' },
 ];
 
