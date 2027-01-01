@@ -13,25 +13,58 @@ import { singleTableLines } from './invoiceFit';
 // see safeBreaks): a page ends at the last one that fits, so rows and the
 // signature are not cut in half.
 // `paper`: another page size (v1.10.89).
-export function addCanvasAsA4Pages(doc, canvas, startOnNewPage, breaks = [], { pageW = 210, pageH = 297 } = {}) {
+export function repeatHeaderForPdf(el, canvas) {
+  const header = el?.querySelector?.("[data-pdf-repeat-header]");
+  if (!header || !canvas) return null;
+  const rootRect = el.getBoundingClientRect();
+  const rect = header.getBoundingClientRect();
+  const scaleX = canvas.width / Math.max(1, rootRect.width);
+  const scaleY = canvas.height / Math.max(1, rootRect.height);
+  return {
+    x: Math.max(0, Math.round((rect.left - rootRect.left) * scaleX)),
+    y: Math.max(0, Math.round((rect.top - rootRect.top) * scaleY)),
+    width: Math.min(canvas.width, Math.round(rect.width * scaleX)),
+    height: Math.max(0, Math.round(rect.height * scaleY)),
+  };
+}
+
+export function addCanvasAsA4Pages(doc, canvas, startOnNewPage, breaks = [], { pageW = 210, pageH = 297, repeatHeader = null } = {}) {
   const slicePx = Math.floor((canvas.width * pageH) / pageW);
+  const repeatHeight = repeatHeader
+    ? Math.min(repeatHeader.height, Math.floor(slicePx * 0.35))
+    : 0;
   for (let y = 0, page = 0; y < canvas.height; page++) {
-    let h = Math.min(slicePx, canvas.height - y);
+    const pageHeaderHeight = page > 0 ? repeatHeight : 0;
+    const contentSlicePx = Math.max(1, slicePx - pageHeaderHeight);
+    let h = Math.min(contentSlicePx, canvas.height - y);
     // v1.10.89 - a sheet exactly one page tall is a pixel or two over after
     // rounding: it goes on this page whole, not onto a blank second one.
-    if (canvas.height - y <= slicePx * 1.01) h = canvas.height - y;
+    if (canvas.height - y <= contentSlicePx * 1.01) h = canvas.height - y;
     if (y + h < canvas.height) {
-      const cut = breaks.filter((b) => b > y + slicePx * 0.5 && b <= y + slicePx).pop();
+      const cut = breaks.filter((b) => b > y + contentSlicePx * 0.5 && b <= y + contentSlicePx).pop();
       if (cut) h = cut - y;
     }
     if (page > 0 && h < 4) break; // a sliver of white margin is not worth a page
     const slice = document.createElement('canvas');
     slice.width = canvas.width;
-    slice.height = h;
+    slice.height = h + pageHeaderHeight;
     const ctx = slice.getContext('2d');
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, slice.width, slice.height);
-    ctx.drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
+    if (pageHeaderHeight > 0 && repeatHeader) {
+      ctx.drawImage(
+        canvas,
+        repeatHeader.x,
+        repeatHeader.y,
+        repeatHeader.width,
+        repeatHeader.height,
+        0,
+        0,
+        canvas.width,
+        pageHeaderHeight,
+      );
+    }
+    ctx.drawImage(canvas, 0, y, canvas.width, h, 0, pageHeaderHeight, canvas.width, h);
     if (page > 0 || startOnNewPage) doc.addPage();
     doc.addImage(slice.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, pageW, Math.min(pageH, (h * pageW) / canvas.width), undefined, 'FAST');
     y += h;
@@ -79,14 +112,19 @@ export async function billPdfBlob(bill) {
     // invoice font arrived, the words were laid out in another font's widths.
     try { await document.fonts?.ready; } catch { /* drawn with what there is */ }
     const capScale = Math.min(4, Math.max(2, Math.round((window.devicePixelRatio || 1) * 1.2)));
-    const canvas = await html2canvas(container.firstElementChild || container, {
+    const captureElement = container.firstElementChild || container;
+    const canvas = await html2canvas(captureElement, {
       scale: capScale, backgroundColor: '#ffffff', useCORS: false, logging: false,
       onclone: (_doc, el) => singleTableLines(el),
     });
     const pageW = paper.widthMm;
     const pageH = paper.kind === 'thermal' ? Math.ceil((canvas.height * pageW) / canvas.width) + 1 : paper.heightMm;
     const doc = new jsPDF({ orientation: pageW > pageH ? 'landscape' : 'portrait', unit: 'mm', format: [pageW, pageH], compress: true });
-    addCanvasAsA4Pages(doc, canvas, false, safeBreaks(container.firstElementChild || container, canvas), { pageW, pageH });
+    addCanvasAsA4Pages(doc, canvas, false, safeBreaks(captureElement, canvas), {
+      pageW,
+      pageH,
+      repeatHeader: repeatHeaderForPdf(captureElement, canvas),
+    });
     return doc.output('blob');
   } finally {
     root.unmount();
