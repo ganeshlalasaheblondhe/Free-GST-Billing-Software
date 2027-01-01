@@ -1,0 +1,75 @@
+name: Windows installer
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Test installer logic and invoice layouts
+        run: |
+          node scripts/installer-test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/industrial-layout-test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --version=6.4.3 --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
+          "ISCC=$iscc" >> $env:GITHUB_ENV
+
+      - name: Prepare Microsoft WebView2 components
+        shell: pwsh
+        run: |
+          $cache = Join-Path $env:GITHUB_WORKSPACE '.installer-cache'
+          $sdk = Join-Path $cache 'webview2-sdk'
+          $runtime = Join-Path $cache 'webview2-bootstrapper'
+          New-Item -ItemType Directory -Force -Path $sdk, $runtime | Out-Null
+          $zip = Join-Path $sdk 'sdk.zip'
+          Invoke-WebRequest -Uri 'https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4258.31/microsoft.web.webview2.1.0.4258.31.nupkg' -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath (Join-Path $sdk 'pkg') -Force
+          $bootstrapper = Join-Path $runtime 'MicrosoftEdgeWebview2Setup.exe'
+          Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $bootstrapper
+          # The builder verifies the SDK hashes, bootstrapper hash and
+          # Microsoft signature. Never bypass a changed upstream hash.
+
+      - name: Build Windows Setup
+        run: npm run release:exe
+
+      - name: Record artifact checksum
+        shell: pwsh
+        run: |
+          $setup = 'release-build/Free-GST-Billing-Windows-Setup.exe'
+          if (!(Test-Path $setup)) { throw 'Windows Setup was not generated' }
+          $hash = (Get-FileHash -Algorithm SHA256 $setup).Hash.ToLowerInvariant()
+          "$hash  Free-GST-Billing-Windows-Setup.exe" | Set-Content 'release-build/Windows-Setup.sha256' -Encoding ascii
+          "## Windows Setup`nBuilt from commit $env:GITHUB_SHA`n`nSHA-256: $hash`n`nThis installer is unsigned." >> $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Free-GST-Billing-Windows-Setup
+          path: |
+            release-build/Free-GST-Billing-Windows-Setup.exe
+            release-build/Windows-Setup.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
